@@ -89,12 +89,11 @@ su jenkins -c 'cd /workspace/gocam-py && uv sync --frozen --all-extras'
 rm -rf "$WORK"
 su jenkins -c "
     mkdir -p \
-        $WORK/01-gocam-models \
-        $WORK/02-true-gocams \
-        $WORK/02-pseudo-gocams \
-        $WORK/03-indexed-true-gocams \
-        $WORK/04-index-files \
-        $WORK/05-browser-search-docs \
+        $WORK/01-true-gocams \
+        $WORK/01-pseudo-gocams \
+        $WORK/02-indexed-true-gocams \
+        $WORK/03-index-files \
+        $WORK/04-browser-search-docs \
         $WORK/logs \
         $WORK/ontology \
         $WORK/metadata
@@ -109,26 +108,18 @@ su jenkins -c "
     cd /workspace/gocam-py && \
     uv run python pipeline/convert_minerva_models_to_gocam_models.py \
         --input-dir $MODELS_DIR \
-        --output-dir $WORK/01-gocam-models \
+        --output-dir $WORK/01-true-gocams \
+        --pseudo-gocam-output-dir $WORK/01-pseudo-gocams \
         --log-file $WORK/logs/01-convert.jsonl \
-        --verbose
-"
-su jenkins -c "
-    cd /workspace/gocam-py && \
-    uv run python pipeline/filter_true_gocam_models.py \
-        --input-dir $WORK/01-gocam-models \
-        --output-dir $WORK/02-true-gocams \
-        --pseudo-gocam-output-dir $WORK/02-pseudo-gocams \
-        --log-file $WORK/logs/02-filter.jsonl \
         --verbose
 "
 # NCBITaxon is not a GO product; it auto-downloads from OBO Foundry.
 su jenkins -c "
     cd /workspace/gocam-py && \
     uv run python pipeline/add_query_index_to_models.py \
-        --input-dir $WORK/02-true-gocams \
-        --output-dir $WORK/03-indexed-true-gocams \
-        --log-file $WORK/logs/03-index.jsonl \
+        --input-dir $WORK/01-true-gocams \
+        --output-dir $WORK/02-indexed-true-gocams \
+        --log-file $WORK/logs/02-index.jsonl \
         --go-adapter-descriptor pronto:$WORK/ontology/go.obo \
         --goc-groups-yaml $WORK/metadata/groups.yaml \
         --verbose
@@ -136,17 +127,17 @@ su jenkins -c "
 su jenkins -c "
     cd /workspace/gocam-py && \
     uv run python pipeline/generate_index_files.py \
-        --input-dir $WORK/03-indexed-true-gocams \
-        --output-dir $WORK/04-index-files \
-        --log-file $WORK/logs/04-index-files.jsonl \
+        --input-dir $WORK/02-indexed-true-gocams \
+        --output-dir $WORK/03-index-files \
+        --log-file $WORK/logs/03-index-files.jsonl \
         --verbose
 "
 su jenkins -c "
     cd /workspace/gocam-py && \
     uv run python pipeline/generate_go_cam_browser_search_docs.py \
-        --input-dir $WORK/03-indexed-true-gocams \
-        --output $WORK/05-browser-search-docs/go-cam-browser-search-docs.json \
-        --log-file $WORK/logs/05-browser-search.jsonl \
+        --input-dir $WORK/02-indexed-true-gocams \
+        --output $WORK/04-browser-search-docs/go-cam-browser-search-docs.json \
+        --log-file $WORK/logs/04-browser-search.jsonl \
         --verbose
 "
 
