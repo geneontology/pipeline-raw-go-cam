@@ -271,11 +271,11 @@ pipeline {
 				// Get into S3, cohabitating safely with TTL.
 				withCredentials([string(credentialsId: 'aws_go_access_key', variable: 'AWS_ACCESS_KEY_ID'), string(credentialsId: 'aws_go_secret_key', variable: 'AWS_SECRET_ACCESS_KEY')]) {
 				    sh 'aws s3 cp ./unified.gpad.gz s3://go-data-product-live-go-cam/product/gpad/unified.gpad.gz'
-				}
 
-				// Proceed with moving all individual
-				// gpads (by model name) into S3.
-				sh 'aws s3 cp ./legacy/gpad/ s3://go-data-product-live-go-cam/product/gpad/model/ --recursive --exclude "*" --include "*.gpad"'
+				    // Proceed with moving all individual
+				    // gpads (by model name) into S3.
+				    sh 'aws s3 cp ./legacy/gpad/ s3://go-data-product-live-go-cam/product/gpad/model/ --recursive --exclude "*" --include "*.gpad"'
+				}
 
 				// Get reacto.
 				sh 'wget -O blazegraph-go-lego-reacto-neo.jnl.gz https://skyhook.berkeleybop.org/blazegraph-go-lego-reacto-neo.jnl.gz'
