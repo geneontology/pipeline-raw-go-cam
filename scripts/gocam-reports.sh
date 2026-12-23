@@ -84,11 +84,11 @@ EOF
 su jenkins -c 'git config --global --add safe.directory /workspace/gocam-py'
 su jenkins -c 'cd /workspace/gocam-py && uv sync --frozen --all-extras'
 
-# /tmp is a tmpfs here and the jenkins home is not. pystow gunzips
-# oaklib's ontology databases into $TMPDIR and renames them into ~/.data,
-# and a rename cannot cross filesystems.
-su jenkins -c 'mkdir -p /home/jenkins/tmp'
-export TMPDIR=/home/jenkins/tmp
+# oaklib's ontology databases are large (ncbitaxon is 14 GB). Keep them
+# on the /tmp tmpfs rather than in the container's own layer. pystow
+# gunzips into $TMPDIR and renames into place, so the two must also be
+# on one filesystem.
+export PYSTOW_HOME=/tmp/pystow
 
 # The gocam-py steps add to their output directories rather than replace
 # them; start empty even when /tmp is not a fresh tmpfs.
