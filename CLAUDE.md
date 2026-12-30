@@ -32,8 +32,9 @@ branch at run time; no `justfile`, no `docs/`). Three build parts:
    - `gen-model-meta.py` (fetched from go-site) → `provider-to-model.json`
      plus API index files (`taxon`, `contributor`, `providedBy`, `source`,
      `evidence`, `entity`).
-2. **Produce gocam-py YAML** (runs in the pinned docker image
-   `geneontology/dev-base:ea32b54c…_2023-08-28…`):
+2. **Produce gocam-py YAML** (runs in `ubuntu:noble`, Python 3.12, with
+   `gocam>=0.14.2` installed by `uv`; older gocam-py silently drops
+   has_part associations, geneontology/gocam-py#307):
    - Pull low-level JSON back down, run go-site's
      `minerva_to_gocam_yaml_converter.py` → gocam-py YAML.
 3. **GO-CAM reports** (`scripts/gocam-reports.sh` in `ubuntu:noble`,
