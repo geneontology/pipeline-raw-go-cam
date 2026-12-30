@@ -325,7 +325,7 @@ pipeline {
 	stage('Produce gocam-py YAML') {
 	    agent {
 		docker {
-		    image 'geneontology/dev-base:ea32b54c822f7a3d9bf20c78208aca452af7ee80_2023-08-28T125255'
+		    image 'ubuntu:noble'
 		    args "-u root:root --tmpfs /opt:exec -w /opt"
 		}
 	    }
@@ -339,6 +339,12 @@ pipeline {
 		    sh 'echo \'nameserver 8.8.8.8\' > /etc/resolv.conf'
 		    sh 'echo \'search lbl.gov\' >> /etc/resolv.conf'
 
+		    // archive.ubuntu.com is intermittently unreachable
+		    // from the Jenkins host.
+		    retry(3) {
+			sh 'apt-get update && DEBIAN_FRONTEND=noninteractive apt-get -y install python3 python3-pip python3-venv git'
+		    }
+
 		    // Get code.
 		    sh "mkdir -p /opt/go-site"
 		    sh "cd /opt/ && git clone -b $TARGET_GO_SITE_BRANCH https://github.com/geneontology/go-site.git"
@@ -347,21 +353,31 @@ pipeline {
 		    sh "mkdir -p /opt/models"
 
 		    // Setup necessary libs and code.
-		    sh "cd /opt/go-site/scripts && pip install -r requirements.txt"
-		    sh "pip install awscli"
+		    // uv is pinned by version and hash, as in
+		    // scripts/gocam-reports.sh. Only the converter's own
+		    // imports are installed, not go-site's shared
+		    // requirements.txt. The gocam floor is deliberate:
+		    // older versions silently drop has_part associations
+		    // that use RO:0019005/RO:0019006, and an unpinned
+		    // gocam falls back to one on an older Python; see
+		    // geneontology/gocam-py#307.
+		    sh "echo 'uv==0.13.5 --hash=sha256:fa8d26e08e34c29c0c4e820cf3181757086d547240b4f4d31ff1d8bd810ca946' > /opt/uv-requirements.txt"
+		    sh "pip3 install --break-system-packages --require-hashes -r /opt/uv-requirements.txt"
+		    sh "uv venv /opt/venv"
+		    sh "uv pip install --python /opt/venv --exclude-newer '7 days' 'gocam>=0.14.2' click PyYAML awscli"
 
 		    // Pull saved models into our environment from
 		    // S3, rather than GH.
 		    withCredentials([string(credentialsId: 'aws_go_access_key', variable: 'AWS_ACCESS_KEY_ID'), string(credentialsId: 'aws_go_secret_key', variable: 'AWS_SECRET_ACCESS_KEY')]) {
-			sh 'aws s3 cp s3://go-data-product-live-go-cam/product/json/low-level /opt/models/ --recursive --exclude "*" --include "*.json"'
+			sh '/opt/venv/bin/aws s3 cp s3://go-data-product-live-go-cam/product/json/low-level /opt/models/ --recursive --exclude "*" --include "*.json"'
 		    }
 
 		    // Run converter.
-		    sh "python3 /opt/go-site/scripts/minerva_to_gocam_yaml_converter.py --verbose /opt/models/"
+		    sh "/opt/venv/bin/python /opt/go-site/scripts/minerva_to_gocam_yaml_converter.py --verbose /opt/models/"
 		    sh "ls -AlF /opt/models"
 
 		    withCredentials([string(credentialsId: 'aws_go_access_key', variable: 'AWS_ACCESS_KEY_ID'), string(credentialsId: 'aws_go_secret_key', variable: 'AWS_SECRET_ACCESS_KEY')]) {
-			sh 'aws s3 cp /opt/models s3://go-data-product-live-go-cam/product/yaml/go-cam --recursive --exclude "*" --include "*.yaml"'
+			sh '/opt/venv/bin/aws s3 cp /opt/models s3://go-data-product-live-go-cam/product/yaml/go-cam --recursive --exclude "*" --include "*.yaml"'
 		    }
 		}
 	    }
